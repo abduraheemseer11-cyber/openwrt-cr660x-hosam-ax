@@ -2,23 +2,44 @@
 # Download + verify OpenWrt ImageBuilder, then build the sysupgrade image.
 set -euo pipefail
 # shellcheck source=scripts/lib.sh
-. "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
+. "$(dirname "${BASH_SOURCE}")/lib.sh"
 load_env
 
 WORK="${ROOT_DIR}/build"
 DIST="${ROOT_DIR}/dist"
 mkdir -p "$WORK" "$DIST"
-base="https://${OWRT_MIRROR}/${OPENWRT_VERSION}/targets/${OWRT_TARGET}/${OWRT_SUBTARGET}"
+
+# Select a healthy OpenWrt mirror automatically (handles 503 outages on downloads.openwrt.org)
+MIRRORS=(
+  "https://${OWRT_MIRROR}/${OPENWRT_VERSION}"
+  "https://leaseweb.com{OPENWRT_VERSION}"
+  "https://rwth-aachen.de{OPENWRT_VERSION}"
+  "https://openwrt.org{OPENWRT_VERSION}"
+)
+
+ACTIVE_BASE=""
+for m in "${MIRRORS[@]}"; do
+  candidate="${m}/targets/${OWRT_TARGET}/${OWRT_SUBTARGET}"
+  if curl -fsSL --connect-timeout 10 --max-time 25 -o "${WORK}/sha256sums" "${candidate}/sha256sums"; then
+    ACTIVE_BASE="$candidate"
+    ACTIVE_RELEASE_ROOT="$m"
+    log "Using mirror: ${ACTIVE_BASE}"
+    break
+  else
+    warn "Mirror unavailable: ${candidate}"
+  fi
+done
+
+[ -n "$ACTIVE_BASE" ] || die "All OpenWrt mirrors returned errors (503/timeout). Retry later."
+
 IB_DIR="${WORK}/openwrt-imagebuilder-${OPENWRT_VERSION}-${OWRT_TARGET}-${OWRT_SUBTARGET}.Linux-x86_64"
 
 # ------------------------------------------------------------ ImageBuilder
 if [ ! -d "$IB_DIR" ]; then
-  log "Locating ImageBuilder archive at ${base}"
-  curl -fsSL --retry 3 -o "${WORK}/sha256sums" "${base}/sha256sums"
   ib_file="$(awk '{print $2}' "${WORK}/sha256sums" | sed 's/^\*//' | grep -E '^openwrt-imagebuilder-.*\.Linux-x86_64\.tar\.(xz|zst)$' | head -n1)"
   [ -n "$ib_file" ] || die "ImageBuilder archive not listed in sha256sums"
   log "Downloading ${ib_file}"
-  curl -fSL --retry 3 -o "${WORK}/${ib_file}" "${base}/${ib_file}"
+  curl -fSL --retry 5 --retry-delay 5 --retry-all-errors -o "${WORK}/${ib_file}" "${ACTIVE_BASE}/${ib_file}"
   ( cd "$WORK" && grep -F " *${ib_file}" sha256sums | sha256sum -c - ) \
     || ( cd "$WORK" && grep -F " ${ib_file}" sha256sums | sha256sum -c - ) \
     || die "SHA256 mismatch for ${ib_file}"
@@ -29,6 +50,11 @@ if [ ! -d "$IB_DIR" ]; then
 fi
 [ -d "$IB_DIR" ] || die "ImageBuilder directory ${IB_DIR} missing after extraction"
 cd "$IB_DIR"
+
+# Point repositories.conf to the healthy mirror so opkg never hits 503 either
+if [ -f repositories.conf ]; then
+  sed -i "s|https://openwrt.org{OPENWRT_VERSION}|${ACTIVE_RELEASE_ROOT}|g" repositories.conf
+fi
 
 # ---------------------------------------------------------------- Profile
 if ! (make info 2>/dev/null || true) | grep -Eq "^[[:space:]]*${PROFILE}:"; then
@@ -45,9 +71,9 @@ build_index() {
   local feed idx
   idx="${WORK}/feeds.idx"; : > "$idx"
   for feed in base luci packages routing telephony; do
-    curl -fsSL --retry 3 "$(packages_base)/${feed}/Packages.gz" 2>/dev/null | zcat 2>/dev/null >> "$idx" || true
+    curl -fsSL --retry 3 "${ACTIVE_RELEASE_ROOT}/packages/${OWRT_ARCH}/${feed}/Packages.gz" 2>/dev/null | zcat 2>/dev/null >> "$idx" || true
   done
-  curl -fsSL --retry 3 "${base}/packages/Packages.gz" 2>/dev/null | zcat 2>/dev/null >> "$idx" || true
+  curl -fsSL --retry 3 "${ACTIVE_BASE}/packages/Packages.gz" 2>/dev/null | zcat 2>/dev/null >> "$idx" || true
   sed -n 's/^Package: //p' "$idx" | while read -r p; do echo "$p"; done > "${WORK}/feeds.names"
 }
 build_index
@@ -76,7 +102,6 @@ build_once() {
   local use_ext="$1" pkgs=("${PKGS[@]}") f n
   rm -rf packages files; mkdir -p packages
   cp -a "${ROOT_DIR}/files" files
-  # Ship the original logo asset next to the jpg for reference
   chmod 0755 files/etc/init.d/* files/etc/uci-defaults/* files/usr/lib/hosam/*.sh 2>/dev/null || true
   chmod 0755 files/etc/rc.button/* 2>/dev/null || true
   if [ "$use_ext" = 1 ]; then
