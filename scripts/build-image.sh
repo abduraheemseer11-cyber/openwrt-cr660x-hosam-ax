@@ -39,6 +39,7 @@ fi
 log "Profile ${PROFILE} OK"
 
 # --------------------------------------------------------- Package preflight
+# shellcheck disable=SC2034
 declare -A AVAIL=()
 build_index() {
   local feed idx

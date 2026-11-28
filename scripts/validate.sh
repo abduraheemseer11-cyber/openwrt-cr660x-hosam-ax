@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Static validation: Lua, shell, JSON, YAML, JS and UCI files.
 set -uo pipefail
-cd "$(dirname "${BASH_SOURCE[0]}")/.."
+cd "$(dirname "${BASH_SOURCE[0]}")/.." || exit 1
 fail=0
 note() { printf '== %s\n' "$*"; }
 bad()  { printf 'FAIL: %s\n' "$*" >&2; fail=1; }
