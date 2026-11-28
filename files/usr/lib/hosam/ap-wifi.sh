@@ -1,11 +1,11 @@
 #!/bin/sh
+# shellcheck disable=SC3043
 # Shared helper, sourced by 99-hosam-ap-setup and rc.local (BusyBox ash safe).
 # Provides hosam_wifi_apply: waits for radio hardware, creates the radio config
 # if missing ("wifi config"), then applies the hosam.AX AP settings.
 
-# Optional regulatory country (ISO 3166 alpha-2). Left empty = untouched.
-# Channel 116 (DFS) normally requires a real country code to transmit.
-HOSAM_COUNTRY="${HOSAM_COUNTRY:-}"
+# Regulatory country (ISO 3166 alpha-2) set to US so 5GHz DFS channel 116 transmits at 29dBm.
+HOSAM_COUNTRY="${HOSAM_COUNTRY:-US}"
 
 # Print the uci path ("@wifi-iface[N]") of the first iface bound to radio $1.
 hosam_find_iface() {
