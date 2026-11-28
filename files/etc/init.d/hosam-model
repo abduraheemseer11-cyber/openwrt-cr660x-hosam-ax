@@ -1,9 +1,0 @@
-#!/bin/sh /etc/rc.common
-# Re-creates the custom model string on every boot (/tmp is volatile).
-
-START=11
-
-start() {
-	mkdir -p /tmp/sysinfo
-	echo "Xiaomi CR6607 v7" > /tmp/sysinfo/model
-}
