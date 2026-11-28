@@ -56,6 +56,9 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
+      - name: Ensure scripts are executable
+        run: chmod +x scripts/*.sh
+
       - name: Resolve parameters
         id: params
         run: |
@@ -90,7 +93,7 @@ jobs:
 
       - name: Download and verify OpenWrt ImageBuilder
         run: |
-          base="https://downloads.openwrt.org/releases/${OPENWRT_VERSION}/targets/${OWRT_TARGET}/${OWRT_SUBTARGET}"
+          base="https://openwrt.org{OPENWRT_VERSION}/targets/${OWRT_TARGET}/${OWRT_SUBTARGET}"
           ib="openwrt-imagebuilder-${OPENWRT_VERSION}-${OWRT_TARGET}-${OWRT_SUBTARGET}.Linux-x86_64.tar.xz"
           mkdir -p ib-cache
           curl -fsSL -o ib-cache/sha256sums "${base}/sha256sums"
@@ -124,7 +127,7 @@ jobs:
 
       - name: Add official initramfs (recovery / first install) and checksums
         run: |
-          base="https://downloads.openwrt.org/releases/${OPENWRT_VERSION}/targets/${OWRT_TARGET}/${OWRT_SUBTARGET}"
+          base="https://openwrt.org{OPENWRT_VERSION}/targets/${OWRT_TARGET}/${OWRT_SUBTARGET}"
           init="openwrt-${OPENWRT_VERSION}-${OWRT_TARGET}-${OWRT_SUBTARGET}-${PROFILE}-initramfs-kernel.bin"
           if ! ls out/*initramfs-kernel.bin >/dev/null 2>&1; then
             # ImageBuilder does not build initramfs images; fetch the stock one.
