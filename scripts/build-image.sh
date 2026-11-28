@@ -20,9 +20,9 @@ cd "$IB_DIR"
 
 BASE_PKGS="$(sed -e 's/#.*//' "$PKG_FILE" | tr -s ' \t\r\n' ' ' | sed -e 's/^ //' -e 's/ $//')"
 
-if ! make info 2>/dev/null | grep -q "^${PROFILE}:"; then
+if ! (make info 2>/dev/null || true) | grep -Eq "^[[:space:]]*${PROFILE}:"; then
 	echo "ERROR: profile '${PROFILE}' is not known to this ImageBuilder. Available:" >&2
-	make info | grep '^xiaomi' >&2 || true
+	(make info 2>/dev/null || true) | grep 'xiaomi' >&2 || true
 	exit 1
 fi
 
