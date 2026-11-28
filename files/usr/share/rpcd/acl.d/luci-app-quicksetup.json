@@ -1,0 +1,11 @@
+{
+	"luci-app-quicksetup": {
+		"description": "Grant access to the Quicksetup page",
+		"read": {
+			"uci": [ "Quicksetup", "network", "wireless" ]
+		},
+		"write": {
+			"uci": [ "Quicksetup", "network", "wireless" ]
+		}
+	}
+}

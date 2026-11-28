@@ -1,0 +1,19 @@
+# Put your custom commands here that should be executed once
+# the system init finished. By default this file does nothing.
+
+# hosam.AX safeguard 1: model string (also handled by /etc/init.d/hosam-model).
+mkdir -p /tmp/sysinfo
+echo "Xiaomi CR6607 v7" > /tmp/sysinfo/model
+
+# hosam.AX safeguard 2: if first-boot Wi-Fi provisioning has not completed
+# (radios were not ready during uci-defaults), do it now that boot is finished.
+if [ ! -e /etc/hosam-ap.configured ] && [ -r /usr/lib/hosam/ap-wifi.sh ]; then
+	. /usr/lib/hosam/ap-wifi.sh
+	if hosam_wifi_apply; then
+		touch /etc/hosam-ap.configured
+		rm -f /etc/uci-defaults/99-hosam-ap-setup
+		/sbin/wifi reload >/dev/null 2>&1
+	fi
+fi
+
+exit 0

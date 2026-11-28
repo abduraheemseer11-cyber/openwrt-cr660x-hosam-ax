@@ -1,0 +1,207 @@
+name: Build hosam.AX firmware (Xiaomi CR660x)
+
+on:
+  workflow_dispatch:
+    inputs:
+      profile:
+        description: ImageBuilder device profile
+        type: choice
+        default: xiaomi_mi-router-cr6608
+        options:
+          - xiaomi_mi-router-cr6608
+          - xiaomi_mi-router-cr6606
+      softether:
+        description: "SoftEther VPN client: exclude, auto (only if image <= 14.5 MiB) or include (fail if larger)"
+        type: choice
+        default: exclude
+        options:
+          - exclude
+          - auto
+          - include
+      publish_release:
+        description: Create a GitHub Release from this run
+        type: boolean
+        default: true
+  push:
+    branches: [main]
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  OPENWRT_VERSION: "23.05.5"
+  OWRT_TARGET: ramips
+  OWRT_SUBTARGET: mt7621
+  MAX_IMAGE_BYTES: "16777216"        # 16 MiB flash budget
+  SOFTETHER_MAX_BYTES: "15204352"    # 14.5 MiB gate for the optional SoftEther client
+  SOFTETHER_PKG: softethervpn5-client
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    outputs:
+      profile: ${{ steps.params.outputs.profile }}
+      short: ${{ steps.params.outputs.short }}
+      release_tag: ${{ steps.params.outputs.release_tag }}
+    env:
+      PROFILE: ${{ inputs.profile || 'xiaomi_mi-router-cr6608' }}
+      SOFTETHER: ${{ inputs.softether || 'exclude' }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Resolve parameters
+        id: params
+        run: |
+          short="${PROFILE#xiaomi_mi-router-}"
+          if [ "${GITHUB_REF_TYPE}" = "tag" ]; then
+            tag="${GITHUB_REF_NAME}"
+          else
+            tag="fw-${OPENWRT_VERSION}-${short}-r${GITHUB_RUN_NUMBER}"
+          fi
+          {
+            echo "profile=${PROFILE}"
+            echo "short=${short}"
+            echo "release_tag=${tag}"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Install host dependencies
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends \
+            build-essential libncurses-dev zlib1g-dev gawk gettext libssl-dev \
+            xsltproc rsync wget curl unzip xz-utils zstd file jq dos2unix \
+            python3 python3-yaml shellcheck lua5.1 binutils
+
+      - name: Validate repository (YAML, UCI, shell, Lua, JSON)
+        run: python3 scripts/validate.py
+
+      - name: Cache ImageBuilder archive
+        uses: actions/cache@v4
+        with:
+          path: ib-cache
+          key: imagebuilder-${{ env.OPENWRT_VERSION }}-${{ env.OWRT_TARGET }}-${{ env.OWRT_SUBTARGET }}
+
+      - name: Download and verify OpenWrt ImageBuilder
+        run: |
+          base="https://downloads.openwrt.org/releases/${OPENWRT_VERSION}/targets/${OWRT_TARGET}/${OWRT_SUBTARGET}"
+          ib="openwrt-imagebuilder-${OPENWRT_VERSION}-${OWRT_TARGET}-${OWRT_SUBTARGET}.Linux-x86_64.tar.xz"
+          mkdir -p ib-cache
+          curl -fsSL -o ib-cache/sha256sums "${base}/sha256sums"
+          if [ ! -f "ib-cache/${ib}" ]; then
+            curl -fSL --retry 3 -o "ib-cache/${ib}" "${base}/${ib}"
+          fi
+          expected="$(grep -F " *${ib}" ib-cache/sha256sums | cut -d' ' -f1)"
+          [ -n "$expected" ] || { echo "no checksum listed for ${ib}"; exit 1; }
+          echo "${expected}  ib-cache/${ib}" | sha256sum -c -
+          mkdir -p imagebuilder
+          tar -xJf "ib-cache/${ib}" --strip-components=1 -C imagebuilder
+          echo "IB_DIR=${PWD}/imagebuilder" >> "$GITHUB_ENV"
+
+      - name: Fetch luci-theme-argon (.ipk from jerrykuku releases)
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: scripts/fetch-argon.sh "${IB_DIR}/packages"
+
+      - name: Prepare files/ overlay (LF endings, permissions)
+        run: |
+          rm -rf "${IB_DIR}/files"
+          cp -a files "${IB_DIR}/files"
+          scripts/prepare-files.sh "${IB_DIR}/files"
+
+      - name: Build firmware image
+        id: build
+        env:
+          PKG_FILE: config/packages.txt
+          OUT_DIR: out
+        run: scripts/build-image.sh
+
+      - name: Add official initramfs (recovery / first install) and checksums
+        run: |
+          base="https://downloads.openwrt.org/releases/${OPENWRT_VERSION}/targets/${OWRT_TARGET}/${OWRT_SUBTARGET}"
+          init="openwrt-${OPENWRT_VERSION}-${OWRT_TARGET}-${OWRT_SUBTARGET}-${PROFILE}-initramfs-kernel.bin"
+          if ! ls out/*initramfs-kernel.bin >/dev/null 2>&1; then
+            # ImageBuilder does not build initramfs images; fetch the stock one.
+            if curl -fsSL -o "out/${init}" "${base}/${init}"; then
+              want="$(grep -F " *${init}" ib-cache/sha256sums | cut -d' ' -f1 || true)"
+              if [ -n "$want" ] && ! echo "${want}  out/${init}" | sha256sum -c -; then
+                echo "::warning::initramfs checksum mismatch, discarding"; rm -f "out/${init}"
+              fi
+            else
+              echo "::warning::could not download ${init}"; rm -f "out/${init}"
+            fi
+          fi
+          (cd out && sha256sum -- *.bin > sha256sums.txt)
+
+      - name: Write release notes and job summary
+        env:
+          RELEASE_TAG: ${{ steps.params.outputs.release_tag }}
+          IMAGE: ${{ steps.build.outputs.image }}
+          BYTES: ${{ steps.build.outputs.bytes }}
+          SE: ${{ steps.build.outputs.softether }}
+        run: |
+          mib="$(awk -v b="$BYTES" 'BEGIN{printf "%.2f", b/1048576}')"
+          {
+            echo "## hosam.AX firmware - ${PROFILE}"
+            echo
+            echo "- OpenWrt ${OPENWRT_VERSION} (${OWRT_TARGET}/${OWRT_SUBTARGET}), ImageBuilder"
+            echo "- Sysupgrade image: \`${IMAGE}\` - ${BYTES} bytes (${mib} MiB, budget 16 MiB)"
+            echo "- SoftEther VPN client included: ${SE}"
+            echo "- Commit: ${GITHUB_SHA}"
+            echo
+            echo "### SHA-256"
+            echo '```'
+            cat out/sha256sums.txt
+            echo '```'
+            echo
+            echo "Default login: root with an **empty password** - set one immediately."
+            echo "Default AP address: 192.168.1.20/24 (no DHCP server, no gateway)."
+          } | tee out/RELEASE_NOTES.md >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: firmware-${{ steps.params.outputs.short }}
+          path: |
+            out/*-sysupgrade.bin
+            out/*-initramfs-kernel.bin
+            out/*.manifest
+            out/sha256sums.txt
+            out/RELEASE_NOTES.md
+          if-no-files-found: error
+          retention-days: 30
+
+  release:
+    needs: build
+    if: >-
+      startsWith(github.ref, 'refs/tags/') ||
+      (github.event_name == 'workflow_dispatch' && inputs.publish_release)
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - name: Download build artifacts
+        uses: actions/download-artifact@v4
+        with:
+          name: firmware-${{ needs.build.outputs.short }}
+          path: dist
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ needs.build.outputs.release_tag }}
+          target_commitish: ${{ github.sha }}
+          name: hosam.AX ${{ needs.build.outputs.short }} (${{ needs.build.outputs.release_tag }})
+          body_path: dist/RELEASE_NOTES.md
+          files: |
+            dist/*-sysupgrade.bin
+            dist/*-initramfs-kernel.bin
+            dist/*.manifest
+            dist/sha256sums.txt
+          fail_on_unmatched_files: false

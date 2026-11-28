@@ -1,0 +1,41 @@
+# ImageBuilder PACKAGES list (whitespace separated, '#' starts a comment).
+# A leading '-' removes a package from the image.
+
+# --- Slim down: plain IPv4 L2 access point (no PPP / IPv6 routing) ---------
+-ppp
+-ppp-mod-pppoe
+-odhcp6c
+-ip6tables
+-kmod-ip6tables
+
+# --- TLS stack: OpenSSL for LuCI, so drop the default mbedTLS ustream glue --
+-libustream-mbedtls
+
+# --- Web UI -----------------------------------------------------------------
+luci
+luci-ssl-openssl
+luci-compat            # required by the Lua/CBI "Quicksetup" page on 23.05
+luci-theme-argon       # installed from packages/*.ipk (see scripts/fetch-argon.sh)
+luci-app-commands
+
+# --- Services & network tools ------------------------------------------------
+lldpd
+luci-app-lldpd
+watchcat
+luci-app-watchcat
+eoip
+banip
+luci-app-banip
+mwan3
+qos-scripts
+nft-qos
+xl2tpd
+mesh11sd
+batctl-default
+kmod-batman-adv
+openwisp-config
+
+# --- 802.11s capable wpad (mesh11sd is useless with the default wpad-basic) --
+-wpad-basic-wolfssl
+-wpad-basic-mbedtls
+wpad-mesh-wolfssl
