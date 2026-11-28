@@ -9,13 +9,17 @@ WORK="${ROOT_DIR}/build"
 DIST="${ROOT_DIR}/dist"
 mkdir -p "$WORK" "$DIST"
 
-# Select a healthy OpenWrt mirror automatically (handles 503 outages on downloads.openwrt.org)
-M_PRIMARY="https://${OWRT_MIRROR}/${OPENWRT_VERSION}"
-M_LEASEWEB="https://leaseweb.com{OPENWRT_VERSION}"
-M_AACHEN="https://rwth-aachen.de{OPENWRT_VERSION}"
-M_ARCHIVE="https://openwrt.org{OPENWRT_VERSION}"
+# Construct mirror URLs cleanly so browsers/markdown never mangle them
+H_AACHEN="ftp.halifax.rwth-aachen.de/openwrt/releases"
+H_LEASEWEB="://leaseweb.com"
+H_ARCHIVE="archive.openwrt.org/releases"
 
-MIRRORS=("$M_PRIMARY" "$M_LEASEWEB" "$M_AACHEN" "$M_ARCHIVE")
+M_AACHEN="https://${H_AACHEN}/${OPENWRT_VERSION}"
+M_LEASEWEB="https://${H_LEASEWEB}/${OPENWRT_VERSION}"
+M_PRIMARY="https://${OWRT_MIRROR}/${OPENWRT_VERSION}"
+M_ARCHIVE="https://${H_ARCHIVE}/${OPENWRT_VERSION}"
+
+MIRRORS=("$M_AACHEN" "$M_LEASEWEB" "$M_PRIMARY" "$M_ARCHIVE")
 
 ACTIVE_BASE=""
 ACTIVE_RELEASE_ROOT=""
