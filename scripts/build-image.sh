@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Download + verify OpenWrt ImageBuilder, then build the sysupgrade image.
 set -euo pipefail
-# shellcheck source=scripts/lib.sh
+# shellcheck source=scripts/lib.sh disable=SC2128
 . "$(dirname "${BASH_SOURCE}")/lib.sh"
 load_env
 
@@ -10,14 +10,15 @@ DIST="${ROOT_DIR}/dist"
 mkdir -p "$WORK" "$DIST"
 
 # Select a healthy OpenWrt mirror automatically (handles 503 outages on downloads.openwrt.org)
-MIRRORS=(
-  "https://${OWRT_MIRROR}/${OPENWRT_VERSION}"
-  "https://leaseweb.com{OPENWRT_VERSION}"
-  "https://rwth-aachen.de{OPENWRT_VERSION}"
-  "https://openwrt.org{OPENWRT_VERSION}"
-)
+M_PRIMARY="https://${OWRT_MIRROR}/${OPENWRT_VERSION}"
+M_LEASEWEB="https://leaseweb.com{OPENWRT_VERSION}"
+M_AACHEN="https://rwth-aachen.de{OPENWRT_VERSION}"
+M_ARCHIVE="https://openwrt.org{OPENWRT_VERSION}"
+
+MIRRORS=("$M_PRIMARY" "$M_LEASEWEB" "$M_AACHEN" "$M_ARCHIVE")
 
 ACTIVE_BASE=""
+ACTIVE_RELEASE_ROOT=""
 for m in "${MIRRORS[@]}"; do
   candidate="${m}/targets/${OWRT_TARGET}/${OWRT_SUBTARGET}"
   if curl -fsSL --connect-timeout 10 --max-time 25 -o "${WORK}/sha256sums" "${candidate}/sha256sums"; then
@@ -53,7 +54,7 @@ cd "$IB_DIR"
 
 # Point repositories.conf to the healthy mirror so opkg never hits 503 either
 if [ -f repositories.conf ]; then
-  sed -i "s|https://openwrt.org{OPENWRT_VERSION}|${ACTIVE_RELEASE_ROOT}|g" repositories.conf
+  sed -i "s|${M_PRIMARY}|${ACTIVE_RELEASE_ROOT}|g" repositories.conf
 fi
 
 # ---------------------------------------------------------------- Profile
