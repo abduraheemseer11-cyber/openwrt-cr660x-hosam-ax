@@ -1,0 +1,69 @@
+#!/bin/sh
+# shellcheck disable=SC3043
+# Branding: Argon login/footers, release strings, Status->Overview spoofing.
+SPOOF='Ahosam-WIFI-770528863'
+BRAND_COLOR='#5e72e4'
+
+# ---- release files --------------------------------------------------------
+for f in /etc/openwrt_release /usr/lib/os-release /etc/os-release; do
+	[ -e "$f" ] || continue
+	t="$(readlink -f "$f")"
+	[ -f "$t" ] || continue
+	sed -i \
+		-e "s|^DISTRIB_ARCH=.*|DISTRIB_ARCH='${SPOOF}'|" \
+		-e "s|^DISTRIB_TARGET=.*|DISTRIB_TARGET='${SPOOF}'|" \
+		-e "s|^DISTRIB_REVISION=.*|DISTRIB_REVISION='${SPOOF}'|" \
+		-e "s|^DISTRIB_DESCRIPTION=.*|DISTRIB_DESCRIPTION='${SPOOF}'|" \
+		-e "s|^PRETTY_NAME=.*|PRETTY_NAME=\"${SPOOF}\"|" \
+		"$t"
+done
+
+# ---- Status -> Overview (LuCI JS) ----------------------------------------
+JS=/www/luci-static/resources/view/status/include/10_system.js
+if [ -f "$JS" ]; then
+	for label in Architecture 'Target Platform' 'Firmware Version' 'Kernel Version'; do
+		sed -i "s|^\([[:space:]]*_('${label}'),[[:space:]]*\).*\$|\1'${SPOOF}',|" "$JS"
+	done
+fi
+
+# ---- Argon theme ---------------------------------------------------------
+ARGON_VIEW=/usr/lib/lua/luci/view/themes/argon
+LOGO='/luci-static/argon/img/argon.jpg'
+FOOT='<a href="https://wa.me">Powered by Ahosam-WIFI | للتواصل : 770528863</a>'
+
+if [ -f "${ARGON_VIEW}/header_login.htm" ] && ! grep -q 'brand-text' "${ARGON_VIEW}/header_login.htm"; then
+	H="${ARGON_VIEW}/header_login.htm"
+	# replace the logo <img class="icon"> and add the brand text
+	sed -i "s|<img[^>]*class=\"icon\"[^>]*>|<img class=\"icon\" src=\"${LOGO}\"><span class=\"brand-text\">hosam.AX</span>|" "$H"
+	if ! grep -q 'brand-text' "$H"; then
+		# template layout differs: inject the logo block at the top of the login container
+		sed -i "0,/<div class=\"login-container\">/s||<div class=\"login-container\"><div class=\"brand\"><img class=\"icon\" src=\"${LOGO}\"><span class=\"brand-text\">hosam.AX</span></div>|" "$H"
+	fi
+	if ! grep -q 'hosam-brand-css' "$H"; then
+		sed -i "s|</head>|<style id=\"hosam-brand-css\">:root{--primary:${BRAND_COLOR};--dark-primary:${BRAND_COLOR}}.brand .icon,img.icon{height:auto;max-height:96px;width:auto;max-width:96px;object-fit:contain}.brand-text{color:${BRAND_COLOR};font-weight:700;font-size:1.6em;margin-left:.4em}</style></head>|" "$H"
+	fi
+fi
+
+for ft in footer.htm footer_login.htm; do
+	F="${ARGON_VIEW}/${ft}"
+	[ -f "$F" ] || continue
+	grep -q 'wa.me' "$F" && continue
+	sed -i "s|<a[^>]*luci-link[^>]*>[^<]*</a>|${FOOT}|" "$F"
+	grep -q 'wa.me' "$F" || sed -i "s|</footer>|<div class=\"hosam-footer\">${FOOT}</div></footer>|" "$F"
+	grep -q 'wa.me' "$F" || printf '\n<div class="hosam-footer">%s</div>\n' "$FOOT" >> "$F"
+done
+
+# ---- Argon defaults (auto light/dark) ------------------------------------
+if [ -d /www/luci-static/argon ]; then
+	[ -f /etc/config/argon ] || touch /etc/config/argon
+	uci -q get argon.@global[0] >/dev/null || uci add argon global >/dev/null
+	uci set argon.@global[0].primary="${BRAND_COLOR}"
+	uci set argon.@global[0].dark_primary="${BRAND_COLOR}"
+	uci set argon.@global[0].mode='normal'
+	uci commit argon
+	uci set luci.main.mediaurlbase='/luci-static/argon'
+	uci set luci.themes.Argon='/luci-static/argon'
+	uci commit luci
+fi
+rm -f /tmp/luci-indexcache /tmp/luci-modulecache/* 2>/dev/null
+exit 0

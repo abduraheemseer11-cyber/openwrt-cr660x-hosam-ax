@@ -1,0 +1,23 @@
+#!/bin/sh
+# shellcheck disable=SC3043
+# System identity, LuCI diag default, ntp off.
+uci set system.@system[0].hostname='hosam.AX'
+uci set system.@system[0].zonename='Asia/Aden'
+uci set system.@system[0].timezone='<+03>-3'
+uci set system.@system[0].log_size='64'
+uci set system.@system[0].compat_version='1.1'
+uci -q get system.ntp >/dev/null || uci set system.ntp='timeserver'
+uci set system.ntp.enabled='0'
+uci set system.ntp.enable_server='0'
+uci commit system
+
+uci -q get luci.diag >/dev/null || uci set luci.diag='internal'
+uci set luci.diag.dns='KR-Pro-775553170'
+uci set luci.diag.ping='KR-Pro-775553170'
+uci set luci.diag.route='KR-Pro-775553170'
+uci commit luci
+
+mkdir -p /tmp/sysinfo
+echo "Xiaomi Mi Router CR6607v7" > /tmp/sysinfo/model
+[ -x /etc/init.d/hosam-sysinfo ] && /etc/init.d/hosam-sysinfo enable
+exit 0

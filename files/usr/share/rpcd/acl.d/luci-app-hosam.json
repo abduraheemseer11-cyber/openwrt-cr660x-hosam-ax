@@ -1,0 +1,13 @@
+{
+	"luci-app-hosam": {
+		"description": "hosam.AX dashboard and Quicksetup status widget",
+		"read": {
+			"ubus": {
+				"system": [ "info", "board" ],
+				"network.interface": [ "dump" ],
+				"luci-rpc": [ "getHostHints" ]
+			},
+			"uci": [ "Quicksetup", "network", "wireless" ]
+		}
+	}
+}

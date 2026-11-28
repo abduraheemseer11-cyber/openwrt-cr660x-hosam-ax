@@ -1,0 +1,8 @@
+#!/bin/sh /etc/rc.common
+# shellcheck shell=sh disable=SC2034
+START=99
+
+start() {
+	mkdir -p /tmp/sysinfo
+	echo "Xiaomi Mi Router CR6607v7" > /tmp/sysinfo/model
+}

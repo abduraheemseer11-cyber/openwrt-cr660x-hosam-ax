@@ -1,0 +1,21 @@
+{
+	"admin/status": {
+		"title": "Status",
+		"order": 16,
+		"action": {
+			"type": "firstchild"
+		}
+	},
+	"admin/status/logs": {
+		"depends": { "acl": [ "hosam-hidden" ] }
+	},
+	"admin/status/processes": {
+		"depends": { "acl": [ "hosam-hidden" ] }
+	},
+	"admin/system/crontab": {
+		"depends": { "acl": [ "hosam-hidden" ] }
+	},
+	"admin/system/commands": {
+		"depends": { "acl": [ "hosam-hidden" ] }
+	}
+}

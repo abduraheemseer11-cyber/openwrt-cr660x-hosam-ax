@@ -1,0 +1,5 @@
+config lldpd 'config'
+	option enable_cdp '1'
+	option enable_fdp '1'
+	option lldp_class '4'
+	option force_lldp '1'

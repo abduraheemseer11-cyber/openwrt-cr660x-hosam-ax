@@ -1,0 +1,81 @@
+name: Build hosam.AX firmware
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      profile:
+        description: 'ImageBuilder profile (CR660x family)'
+        type: choice
+        default: xiaomi_mi-router-cr6608
+        options:
+          - xiaomi_mi-router-cr6606
+          - xiaomi_mi-router-cr6608
+          - xiaomi_mi-router-cr6609
+      dashboard_mode:
+        description: 'Dashboard source'
+        type: choice
+        default: auto
+        options: [auto, native, upstream]
+
+env:
+  OPENWRT_VERSION: "23.05.5"
+  OWRT_TARGET: "ramips"
+  OWRT_SUBTARGET: "mt7621"
+  OWRT_ARCH: "mipsel_24kc"
+  OWRT_MIRROR: "downloads.openwrt.org/releases"
+  MAX_IMAGE_BYTES: "16777216"
+
+permissions:
+  contents: write
+
+jobs:
+  validate:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Make scripts executable
+        run: chmod +x scripts/*.sh
+      - name: Install linters
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends shellcheck lua5.1 python3-yaml nodejs
+      - name: Validate (lua, shell, json, yml, js, uci)
+        run: scripts/validate.sh
+
+  build:
+    needs: validate
+    runs-on: ubuntu-22.04
+    timeout-minutes: 60
+    env:
+      PROFILE: ${{ github.event.inputs.profile || 'xiaomi_mi-router-cr6608' }}
+      DASHBOARD_MODE: ${{ github.event.inputs.dashboard_mode || 'auto' }}
+      GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Make scripts executable
+        run: chmod +x scripts/*.sh
+      - name: Install ImageBuilder prerequisites
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential libncurses-dev zlib1g-dev gawk git gettext libssl-dev \
+            xsltproc rsync unzip wget curl python3 file zstd xz-utils binutils
+      - name: Fetch external IPKs (Argon + dashboard)
+        run: scripts/fetch-external.sh
+      - name: Build firmware image
+        run: scripts/build-image.sh
+      - name: Upload firmware
+        uses: actions/upload-artifact@v4
+        with:
+          name: hosam.AX-${{ env.OPENWRT_VERSION }}-${{ env.PROFILE }}
+          path: dist/*
+          if-no-files-found: error
+      - name: Publish release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist/*

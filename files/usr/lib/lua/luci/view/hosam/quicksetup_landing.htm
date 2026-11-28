@@ -1,0 +1,40 @@
+<%+header%>
+<style>
+.qs-wrap{max-width:980px;margin:0 auto;padding:10px 0}
+.qs-wrap h2{margin:0 0 4px 0}
+.qs-sub{opacity:.75;margin-bottom:22px}
+.qs-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:18px}
+.qs-card{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;min-height:170px;
+ border-radius:12px;color:#fff !important;text-decoration:none !important;font-weight:700;font-size:1.15em;
+ box-shadow:0 4px 14px rgba(0,0,0,.18);transition:transform .15s ease,box-shadow .15s ease}
+.qs-card:hover{transform:translateY(-3px);box-shadow:0 8px 20px rgba(0,0,0,.25)}
+.qs-card svg{width:56px;height:56px;stroke:#fff;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.qs-pppoe{background:linear-gradient(135deg,#ff6b6b,#fa5252)}
+.qs-ap{background:linear-gradient(135deg,#51cf66,#37b24d)}
+.qs-wds{background:linear-gradient(135deg,#339af0,#1c7ed6)}
+.qs-mesh{background:linear-gradient(135deg,#da77f2,#ae3ec9)}
+</style>
+<% local base = luci.dispatcher.build_url("admin", "initsetup") %>
+<div class="qs-wrap">
+	<h2><%:Select Operation Mode%></h2>
+	<div class="qs-sub"><%:Choose the wireless operation mode for your device:%></div>
+	<div class="qs-grid">
+		<a class="qs-card qs-pppoe" href="<%=base%>?selectedMode=pppoe_dial&amp;tab=wansetup">
+			<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/></svg>
+			<span><%:PPPoE Dial-up%></span>
+		</a>
+		<a class="qs-card qs-ap" href="<%=base%>?selectedMode=owifi_Vlan&amp;tab=wifisetup">
+			<svg viewBox="0 0 24 24"><path d="M2 9a15 15 0 0 1 20 0M5 12.5a10 10 0 0 1 14 0M8.5 16a5 5 0 0 1 7 0"/><circle cx="12" cy="19.5" r="1"/></svg>
+			<span><%:Access Point%></span>
+		</a>
+		<a class="qs-card qs-wds" href="<%=base%>?selectedMode=sender_wds&amp;tab=wifisetup">
+			<svg viewBox="0 0 24 24"><rect x="2" y="9" width="6" height="6" rx="1"/><rect x="16" y="9" width="6" height="6" rx="1"/><path d="M8 12h8M11 9l-3 3 3 3M13 9l3 3-3 3"/></svg>
+			<span><%:WDS Bridge%></span>
+		</a>
+		<a class="qs-card qs-mesh" href="<%=base%>?selectedMode=sender_mesh&amp;tab=wifisetup">
+			<svg viewBox="0 0 24 24"><circle cx="12" cy="5" r="2.5"/><circle cx="5" cy="18" r="2.5"/><circle cx="19" cy="18" r="2.5"/><path d="M10.8 7.2 6.2 15.8M13.2 7.2l4.6 8.6M7.5 18h9"/></svg>
+			<span><%:MESH System%></span>
+		</a>
+	</div>
+</div>
+<%+footer%>

@@ -1,0 +1,41 @@
+# One package per line. '#' starts a comment.
+#   -pkg  : remove pkg from the ImageBuilder default/explicit set
+#   ?pkg  : OPTIONAL - dropped with a warning when it is absent from the feeds
+#           (so a missing community package can never break the CI run)
+
+# --- Space savers / exact menu structure -----------------------------------
+-ppp
+-ppp-mod-pppoe
+-odhcp6c
+-ip6tables
+-kmod-ip6tables
+-libustream-mbedtls
+-luci-app-opkg
+-wpad-basic-wolfssl
+# qos-scripts intentionally NOT selected (conflicts with -ip6tables); nft-qos is used.
+
+# --- Wi-Fi 6 & Mesh ----------------------------------------------------------
+kmod-mt7915e
+kmod-mt7915-firmware
+wpad-mesh-wolfssl
+?mesh11sd
+batctl-default
+kmod-batman-adv
+
+# --- LuCI & apps -------------------------------------------------------------
+luci
+luci-ssl-openssl
+luci-compat
+luci-app-commands
+luci-app-lldpd
+luci-app-watchcat
+?luci-app-eoip
+?eoip
+banip
+mwan3
+nft-qos
+xl2tpd
+?openwisp-config
+
+# luci-theme-argon and luci-app-dashboard are fetched as .ipk into packages/
+# by scripts/fetch-external.sh and appended automatically by build-image.sh.

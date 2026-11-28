@@ -1,0 +1,44 @@
+#!/bin/sh
+# shellcheck disable=SC3043
+# First boot: L2 access-point network + Wi-Fi + service disabling.
+# Exiting non-zero keeps this file so it is retried on the next boot
+# (e.g. when the Wi-Fi radios are not yet registered).
+
+# ---- network ---------------------------------------------------------------
+uci -q delete network.wan
+uci -q delete network.wan6
+uci -q delete network.br_lan
+for d in $(uci -q show network | sed -n 's/^network\.\([^.=]*\)=device$/\1/p'); do
+	[ "$(uci -q get "network.${d}.name")" = "br-lan" ] && uci -q delete "network.${d}"
+done
+uci set network.br_lan='device'
+uci set network.br_lan.name='br-lan'
+uci set network.br_lan.type='bridge'
+uci set network.br_lan.ipv6='0'
+for p in lan1 lan2 lan3 wan; do uci add_list network.br_lan.ports="$p"; done
+uci set network.lan='interface'
+uci set network.lan.device='br-lan'
+uci set network.lan.proto='static'
+uci set network.lan.ipaddr='192.168.1.20'
+uci set network.lan.netmask='255.255.255.0'
+uci set network.lan.delegate='0'
+uci set network.lan.defaultroute='0'
+uci -q get network.globals >/dev/null || uci set network.globals='globals'
+uci set network.globals.packet_steering='1'
+uci -q delete network.globals.ula_prefix
+uci commit network
+
+# ---- wireless ---------------------------------------------------------------
+[ -s /etc/config/wireless ] || wifi config >/dev/null 2>&1
+/usr/lib/hosam/ap-wifi.sh || exit 1
+
+# ---- services off by default -------------------------------------------------
+for s in dnsmasq firewall odhcpd qos nft-qos mwan3 banip xl2tpd mesh11sd batmand openwisp_config eoip; do
+	if [ -x "/etc/init.d/$s" ]; then
+		"/etc/init.d/$s" disable
+	fi
+done
+[ -x /etc/init.d/lldpd ] && /etc/init.d/lldpd enable
+
+# root password is intentionally left empty -> LuCI shows "No password set!"
+exit 0
