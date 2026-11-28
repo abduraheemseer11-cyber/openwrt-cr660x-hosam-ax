@@ -4,15 +4,18 @@
 #           (so a missing community package can never break the CI run)
 
 # --- Space savers / exact menu structure -----------------------------------
--ppp
--ppp-mod-pppoe
 -odhcp6c
 -ip6tables
 -kmod-ip6tables
 -libustream-mbedtls
 -luci-app-opkg
+-wpad-basic-mbedtls
 -wpad-basic-wolfssl
 # qos-scripts intentionally NOT selected (conflicts with -ip6tables); nft-qos is used.
+
+# --- PPPoE support (required for Quicksetup PPPoE Dial-up mode) ------------
+ppp
+ppp-mod-pppoe
 
 # --- Wi-Fi 6 & Mesh ----------------------------------------------------------
 kmod-mt7915e
